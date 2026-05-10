@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="あさタイマー">
+  <meta name="theme-color" content="#FFF8F0">
+  <title>☀️ あさのじゅんびタイマー</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; background: #FFF8F0; }
+    * { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const STEP_COLORS = ["#FF6B6B","#FF9F43","#F9CA24","#6AB04C","#22A6B3","#686DE0","#E056FD"];
+const CHECK_COLORS = ["#FF6B6B","#FF9F43","#F9CA24","#6AB04C","#22A6B3","#686DE0","#E056FD","#F97F51","#34ACE0"];
+
+const DEFAULT_STEPS = [
+  { id:1, name:"おきる",              emoji:"🌅", minutes:3,  seconds:0 },
+  { id:2, name:"かおをあらう",        emoji:"💧", minutes:2,  seconds:0 },
+  { id:3, name:"あさごはん",          emoji:"🍳", minutes:10, seconds:0 },
+  { id:4, name:"きがえる",            emoji:"👕", minutes:5,  seconds:0 },
+  { id:5, name:"はみがき",            emoji:"🦷", minutes:2,  seconds:0 },
+  { id:6, name:"ランドセルのじゅんび", emoji:"🎒", minutes:3,  seconds:0 },
+  { id:7, name:"しゅっぱつ！",        emoji:"🚀", minutes:1,  seconds:0 },
+];
+
+const DEFAULT_CHECKLIST = [
+  { id:1, name:"ランドセル",           emoji:"🎒", checked:false },
+  { id:2, name:"きょうかしょ・ノート", emoji:"📚", checked:false },
+  { id:3, name:"えんぴつ・けしごむ",  emoji:"✏️", checked:false },
+  { id:4, name:"れんらくちょう",       emoji:"📋", checked:false },
+  { id:5, name:"たいそうぎ",           emoji:"👟", checked:false },
+  { id:6, name:"きゅうしょくぶくろ",  emoji:"🍱", checked:false },
+  { id:7, name:"すいとう",             emoji:"💧", checked:false },
+  { id:8, name:"ハンカチ・ティッシュ", emoji:"🤧", checked:false },
+  { id:9, name:"うわばき",             emoji:"🥿", checked:false },
+];
+
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25,659.25,783.99].forEach((freq,i) => {
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type="sine"; o.frequency.value=freq;
+      const t=ctx.currentTime+i*.2;
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.28,t+.06); g.gain.linearRampToValueAtTime(0,t+.45);
+      o.start(t); o.stop(t+.5);
+    });
+  } catch(_) {}
+}
+function playBeep() {
+  try {
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type="sine"; o.frequency.value=880;
+    g.gain.setValueAtTime(.2,ctx.currentTime); g.gain.linearRampToValueAtTime(0,ctx.currentTime+.1);
+    o.start(ctx.currentTime); o.stop(ctx.currentTime+.15);
+  } catch(_) {}
+}
+function playCheck() {
+  try {
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    [880,1108].forEach((freq,i) => {
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type="sine"; o.frequency.value=freq;
+      const t=ctx.currentTime+i*.12;
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.18,t+.04); g.gain.linearRampToValueAtTime(0,t+.22);
+      o.start(t); o.stop(t+.3);
+    });
+  } catch(_) {}
+}
+
+const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+const stepSec = s => s.minutes*60+s.seconds;
+
+/* ════ ROOT ════ */
+function App() {
+  const [tab, setTab] = useState("timer");
+  return (
+    <div style={{
+      minHeight:"100vh",
+      background:"linear-gradient(160deg,#FFF8F0 0%,#FFF1E0 50%,#FFE8D0 100%)",
+      fontFamily:"'M PLUS Rounded 1c','Hiragino Maru Gothic Pro',sans-serif",
+      display:"flex", flexDirection:"column",
+      paddingBottom:72,
+    }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0;}input{font-family:inherit;}button{font-family:inherit;cursor:pointer;}
+        @keyframes slideIn{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+        @keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+        @keyframes swing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+        @keyframes chkBounce{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+        @keyframes fadeSlide{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+        .banner{animation:slideIn .35s cubic-bezier(.22,1,.36,1)}
+        .urgent{animation:blink .5s ease infinite}
+        .complete{animation:swing .6s ease infinite}
+        .popIn{animation:pop .4s cubic-bezier(.22,1,.36,1)}
+        .chk{animation:chkBounce .28s ease}
+        .fs{animation:fadeSlide .25s ease}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#DDD;border-radius:2px}
+      `}</style>
+      <div style={{flex:1,overflowY:"auto"}}>
+        {tab==="timer"     && <TimerTab />}
+        {tab==="checklist" && <ChecklistTab />}
+      </div>
+      <div style={{
+        position:"fixed",bottom:0,left:0,right:0,
+        background:"white",borderTop:"2px solid #F0E8E0",
+        display:"flex",boxShadow:"0 -4px 20px rgba(0,0,0,.08)",zIndex:100,
+      }}>
+        {[{k:"timer",ic:"⏱",lb:"タイマー"},{k:"checklist",ic:"✅",lb:"忘れ物チェック"}].map(t => (
+          <button key={t.k} onClick={() => setTab(t.k)} style={{
+            flex:1, padding:"10px 0 12px", background:"none", border:"none",
+            display:"flex", flexDirection:"column", alignItems:"center", gap:3,
+            color:tab===t.k?"#E76F51":"#CCC", transition:"color .2s",
+          }}>
+            <span style={{fontSize:22}}>{t.ic}</span>
+            <span style={{fontSize:11,fontWeight:700}}>{t.lb}</span>
+            {tab===t.k && <div style={{width:28,height:3,borderRadius:2,background:"#E76F51",marginTop:1}}/>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ════ TIMER TAB ════ */
+function TimerTab() {
+  const [steps,   setSteps]   = useState(DEFAULT_STEPS);
+  const [idx,     setIdx]     = useState(0);
+  const [timeLeft,setTimeLeft]= useState(() => stepSec(DEFAULT_STEPS[0]));
+  const [running, setRunning] = useState(false);
+  const [complete,setComplete]= useState(false);
+  const [banner,  setBanner]  = useState(null);
+  const [view,    setView]    = useState("timer");
+
+  const idxRef=useRef(0), stepsRef=useRef(steps), intRef=useRef(null), bnrRef=useRef(null);
+  useEffect(() => { idxRef.current=idx; }, [idx]);
+  useEffect(() => { stepsRef.current=steps; }, [steps]);
+  useEffect(() => { setTimeLeft(stepSec(steps[idx])); }, [idx]);
+
+  useEffect(() => {
+    if(!running) { clearInterval(intRef.current); return; }
+    intRef.current = setInterval(() => {
+      setTimeLeft(prev => {
+        if(prev<=1) {
+          clearInterval(intRef.current);
+          const ci=idxRef.current, all=stepsRef.current;
+          playChime();
+          if(ci+1<all.length) {
+            clearTimeout(bnrRef.current);
+            setBanner(all[ci+1]);
+            bnrRef.current=setTimeout(()=>setBanner(null),3200);
+            setIdx(ci+1);
+          } else { setComplete(true); setRunning(false); }
+          return 0;
+        }
+        if(prev===6) playBeep();
+        return prev-1;
+      });
+    }, 1000);
+    return () => clearInterval(intRef.current);
+  }, [running, idx]);
+
+  const cur=steps[idx], nxt=steps[idx+1];
+  const color=STEP_COLORS[idx%STEP_COLORS.length];
+  const tot=cur?stepSec(cur):1, prog=tot>0?timeLeft/tot:1;
+  const R=108, C=2*Math.PI*R, off=C*(1-prog);
+  const urgent=running&&timeLeft<=5;
+
+  function reset() {
+    clearInterval(intRef.current);
+    setRunning(false); setComplete(false);
+    setIdx(0); setBanner(null); setTimeLeft(stepSec(steps[0]));
+  }
+  function applySettings(ns) {
+    clearInterval(intRef.current);
+    setSteps(ns); setRunning(false); setComplete(false);
+    setIdx(0); setBanner(null); setTimeLeft(stepSec(ns[0])); setView("timer");
+  }
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"18px 16px 8px"}}>
+      <div style={{width:"100%",maxWidth:420,display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:10,fontWeight:700,color:"#F4A261",letterSpacing:2,marginBottom:2}}>MORNING ROUTINE</div>
+          <div style={{fontSize:21,fontWeight:900,color:"#E76F51"}}>☀️ あさのじゅんびタイマー</div>
+        </div>
+        <button onClick={() => setView(v => v==="timer"?"settings":"timer")} style={{
+          background:"white",border:"2px solid #FFD166",borderRadius:14,
+          padding:"8px 13px",fontSize:13,fontWeight:700,color:"#E76F51",
+          boxShadow:"0 2px 10px rgba(231,111,81,.15)",whiteSpace:"nowrap",
+        }}>{view==="timer"?"⚙️ せってい":"← もどる"}</button>
+      </div>
+
+      {banner && (
+        <div className="banner" style={{
+          width:"100%",maxWidth:420,marginBottom:12,
+          background:STEP_COLORS[idx%STEP_COLORS.length],
+          borderRadius:18,padding:"13px 20px",textAlign:"center",
+          color:"white",fontWeight:900,fontSize:17,
+          boxShadow:`0 6px 24px ${STEP_COLORS[idx%STEP_COLORS.length]}55`,
+        }}>🎵 つぎは「{banner.emoji} {banner.name}」だよ！</div>
+      )}
+
+      {view==="timer" ? (
+        <div style={{width:"100%",maxWidth:420,display:"flex",flexDirection:"column",alignItems:"center"}}>
+          <div style={{display:"flex",gap:6,alignItems:"center",marginBottom:18}}>
+            {steps.map((_,i) => (
+              <div key={i} style={{
+                height:8, width:i===idx?28:10, borderRadius:4,
+                background:i<idx?STEP_COLORS[i%STEP_COLORS.length]+"99":i===idx?color:"#E5D5C5",
+                transition:"all .5s cubic-bezier(.34,1.56,.64,1)",
+              }}/>
+            ))}
+          </div>
+
+          <div style={{position:"relative",width:252,height:252,marginBottom:6}}>
+            <svg viewBox="0 0 252 252" width="252" height="252">
+              <defs>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="5" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+              <circle cx="126" cy="126" r={R} fill="none" stroke="#EDD9C5" strokeWidth="15"/>
+              <circle cx="126" cy="126" r={R} fill="none"
+                stroke={urgent?"#FF4444":color} strokeWidth="15" strokeLinecap="round"
+                strokeDasharray={C} strokeDashoffset={off}
+                transform="rotate(-90 126 126)" filter="url(#glow)"
+                style={{transition:urgent?"stroke .1s":"stroke-dashoffset 1s linear,stroke .6s ease"}}/>
+              {Array.from({length:12}).map((_,i) => {
+                const a=(i*30-90)*(Math.PI/180);
+                return <line key={i}
+                  x1={126+(R-20)*Math.cos(a)} y1={126+(R-20)*Math.sin(a)}
+                  x2={126+(R-25)*Math.cos(a)} y2={126+(R-25)*Math.sin(a)}
+                  stroke="#C8B8A8" strokeWidth="1.5" strokeLinecap="round"/>;
+              })}
+            </svg>
+            <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:2}}>
+              {complete ? (
+                <div className="complete" style={{textAlign:"center"}}>
+                  <div style={{fontSize:52}}>🎉</div>
+                  <div style={{fontSize:18,fontWeight:900,color:"#E76F51"}}>かんせい！</div>
+                  <div style={{fontSize:12,color:"#F4A261",marginTop:2}}>すごい！えらい！</div>
+                </div>
+              ) : (
+                <>
+                  <div className="popIn" key={idx} style={{fontSize:46}}>{cur?.emoji}</div>
+                  <div className={urgent?"urgent":""} style={{fontSize:40,fontWeight:900,lineHeight:1,color:urgent?"#FF4444":color}}>
+                    {fmt(timeLeft)}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {!complete && <div style={{fontSize:22,fontWeight:900,color:"#444",marginBottom:6,textAlign:"center"}}>{cur?.name}</div>}
+          {!complete && (
+            <div style={{fontSize:13,color:"#B0906A",background:"#FFF3E4",border:"1.5px solid #FFDDB0",borderRadius:20,padding:"5px 16px",marginBottom:22}}>
+              {nxt?`つぎ → ${nxt.emoji} ${nxt.name}`:"さいごのステップ！がんばれ！"}
+            </div>
+          )}
+
+          <div style={{display:"flex",gap:12,marginBottom:24}}>
+            {!complete && (
+              <button onClick={() => setRunning(r=>!r)} style={{
+                background:running?"#FFB347":color, color:"white", border:"none",
+                borderRadius:22, padding:"14px 30px", fontSize:18, fontWeight:900,
+                boxShadow:`0 5px 22px ${running?"#FFB34755":color+"55"}`,
+                transition:"all .2s ease", minWidth:155,
+              }}>{running?"⏸ とめる":"▶ スタート"}</button>
+            )}
+            <button onClick={reset} style={{background:"white",color:"#AAA",border:"2px solid #E8D8C8",borderRadius:22,padding:"14px 20px",fontSize:18}}>🔄</button>
+          </div>
+
+          <div style={{width:"100%",display:"flex",flexDirection:"column",gap:8}}>
+            {steps.map((step,i) => {
+              const c=STEP_COLORS[i%STEP_COLORS.length], done=i<idx, active=i===idx;
+              return (
+                <div key={step.id}
+                  onClick={() => { if(!running){ setComplete(false); setIdx(i); }}}
+                  style={{
+                    display:"flex",alignItems:"center",gap:12,
+                    padding:"11px 14px",borderRadius:16,
+                    background:active?`${c}18`:done?"#F7F3F0":"white",
+                    border:active?`2.5px solid ${c}`:"2px solid transparent",
+                    opacity:done?.55:1, cursor:running?"default":"pointer",
+                    boxShadow:active?`0 3px 16px ${c}28`:"0 1px 4px rgba(0,0,0,.05)",
+                    transition:"all .25s ease",
+                  }}>
+                  <div style={{width:38,height:38,borderRadius:12,background:done?"#EEE":`${c}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>
+                    {done?"✅":step.emoji}
+                  </div>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontWeight:700,color:done?"#AAA":"#333",fontSize:14}}>{step.name}</div>
+                    <div style={{fontSize:11,color:"#BBA"}}>
+                      {step.minutes>0?`${step.minutes}ふん`:""}{step.seconds>0?`${step.seconds}びょう`:""}
+                    </div>
+                  </div>
+                  {active && <div style={{width:9,height:9,borderRadius:"50%",background:c,flexShrink:0,...(running?{animation:"blink 1s infinite"}:{})}}/>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <SettingsView steps={steps} onApply={applySettings}/>
+      )}
+    </div>
+  );
+}
+
+/* ════ SETTINGS ════ */
+function SettingsView({steps, onApply}) {
+  const [edits, setEdits] = useState(steps.map(s=>({...s})));
+  const upd = (id,f,v) => setEdits(p=>p.map(s=>s.id===id?{...s,[f]:v}:s));
+  return (
+    <div style={{width:"100%",maxWidth:420}}>
+      <div style={{fontSize:18,fontWeight:900,color:"#E76F51",marginBottom:10}}>⚙️ じゅんびのせってい</div>
+      <div style={{fontSize:12,color:"#B0906A",background:"#FFF3E4",border:"1.5px solid #FFDDB0",borderRadius:12,padding:"9px 14px",marginBottom:16}}>
+        ✏️ えもじ・なまえ・じかんをかえてカスタマイズできるよ！
+      </div>
+      {edits.map((step,i) => {
+        const c=STEP_COLORS[i%STEP_COLORS.length];
+        return (
+          <div key={step.id} style={{background:"white",borderRadius:18,padding:"14px 16px",marginBottom:10,border:`2px solid ${c}33`,boxShadow:"0 2px 10px rgba(0,0,0,.05)"}}>
+            <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:10}}>
+              <div style={{fontSize:11,fontWeight:900,color:c,width:18,textAlign:"center"}}>{i+1}</div>
+              <input value={step.emoji} onChange={e=>upd(step.id,"emoji",e.target.value)}
+                style={{width:46,height:40,textAlign:"center",fontSize:22,border:`1.5px solid ${c}44`,borderRadius:10,background:`${c}11`}}/>
+              <input value={step.name} onChange={e=>upd(step.id,"name",e.target.value)}
+                style={{flex:1,height:40,fontSize:15,fontWeight:700,border:"1.5px solid #EEE",borderRadius:10,padding:"0 10px",color:"#333"}}/>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:8,paddingLeft:28}}>
+              <input type="number" min={0} max={99} value={step.minutes}
+                onChange={e=>upd(step.id,"minutes",Math.max(0,parseInt(e.target.value)||0))}
+                style={{width:52,height:36,textAlign:"center",fontSize:16,fontWeight:700,border:"1.5px solid #EEE",borderRadius:8,color:"#333"}}/>
+              <span style={{fontSize:12,color:"#B0906A"}}>ふん</span>
+              <input type="number" min={0} max={59} value={step.seconds}
+                onChange={e=>upd(step.id,"seconds",Math.max(0,Math.min(59,parseInt(e.target.value)||0)))}
+                style={{width:52,height:36,textAlign:"center",fontSize:16,fontWeight:700,border:"1.5px solid #EEE",borderRadius:8,color:"#333"}}/>
+              <span style={{fontSize:12,color:"#B0906A"}}>びょう</span>
+            </div>
+          </div>
+        );
+      })}
+      <button onClick={() => onApply(edits)} style={{
+        width:"100%",padding:"15px",marginTop:6,
+        background:"linear-gradient(135deg,#E76F51,#F4A261)",
+        color:"white",border:"none",borderRadius:18,
+        fontSize:17,fontWeight:900,boxShadow:"0 5px 22px rgba(231,111,81,.4)",
+      }}>✅ このせっていでつかう！</button>
+    </div>
+  );
+}
+
+/* ════ CHECKLIST TAB ════ */
+function ChecklistTab() {
+  const [items,   setItems]   = useState(() => {
+    try { const s=localStorage.getItem("asatimer-checklist"); return s?JSON.parse(s):DEFAULT_CHECKLIST; } catch(_){ return DEFAULT_CHECKLIST; }
+  });
+  const [newName, setNewName] = useState("");
+  const [newEmoji,setNewEmoji]= useState("⭐");
+  const [adding,  setAdding]  = useState(false);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    try { localStorage.setItem("asatimer-checklist", JSON.stringify(items)); } catch(_) {}
+  }, [items]);
+
+  const checkedCount = items.filter(i=>i.checked).length;
+  const allDone = checkedCount===items.length && items.length>0;
+  const pct = Math.round(checkedCount/Math.max(items.length,1)*100);
+
+  function toggle(id) {
+    const item=items.find(i=>i.id===id);
+    if(!item?.checked) playCheck();
+    setItems(p=>p.map(i=>i.id===id?{...i,checked:!i.checked}:i));
+  }
+  function remove(id) { setItems(p=>p.filter(i=>i.id!==id)); }
+  function resetAll() { setItems(p=>p.map(i=>({...i,checked:false}))); }
+  function addItem() {
+    if(!newName.trim()) return;
+    setItems(p=>[...p,{id:Date.now(),name:newName.trim(),emoji:newEmoji,checked:false}]);
+    setNewName(""); setNewEmoji("⭐"); setAdding(false);
+  }
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"18px 16px 8px"}}>
+      <div style={{width:"100%",maxWidth:420,marginBottom:16}}>
+        <div style={{fontSize:10,fontWeight:700,color:"#F4A261",letterSpacing:2,marginBottom:2}}>MORNING CHECKLIST</div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div style={{fontSize:21,fontWeight:900,color:"#E76F51"}}>🎒 わすれものチェック</div>
+          <button onClick={resetAll} style={{
+            background:"white",border:"2px solid #FFD166",borderRadius:14,
+            padding:"8px 13px",fontSize:12,fontWeight:700,color:"#E76F51",
+            boxShadow:"0 2px 10px rgba(231,111,81,.15)",
+          }}>🔄 リセット</button>
+        </div>
+      </div>
+
+      <div style={{width:"100%",maxWidth:420,marginBottom:16}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+          <span style={{fontSize:13,fontWeight:700,color:"#B0906A"}}>
+            {allDone?"🎉 ぜんぶ OK！ いってらっしゃい！":`${checkedCount} / ${items.length} かくにんずみ`}
+          </span>
+          <span style={{fontSize:20,fontWeight:900,color:allDone?"#6AB04C":"#E76F51"}}>{pct}%</span>
+        </div>
+        <div style={{background:"#EDD9C5",borderRadius:8,height:10,overflow:"hidden"}}>
+          <div style={{
+            height:"100%",borderRadius:8,
+            background:allDone?"linear-gradient(90deg,#6AB04C,#A8E063)":"linear-gradient(90deg,#E76F51,#F4A261)",
+            width:`${pct}%`,transition:"width .4s cubic-bezier(.34,1.56,.64,1)",
+          }}/>
+        </div>
+      </div>
+
+      {allDone && (
+        <div className="banner" style={{
+          width:"100%",maxWidth:420,marginBottom:16,
+          background:"linear-gradient(135deg,#6AB04C,#A8E063)",
+          borderRadius:18,padding:"16px 20px",textAlign:"center",
+          color:"white",fontWeight:900,fontSize:18,
+          boxShadow:"0 6px 24px rgba(106,176,76,.4)",
+        }}>
+          🎉 よし！ぜんぶそろってるよ！<br/>
+          <span style={{fontSize:14,fontWeight:400}}>いってらっしゃい！きをつけてね ☀️</span>
+        </div>
+      )}
+
+      <div style={{width:"100%",maxWidth:420,display:"flex",flexDirection:"column",gap:8,marginBottom:12}}>
+        {items.map((item,i) => {
+          const c=CHECK_COLORS[i%CHECK_COLORS.length];
+          return (
+            <div key={item.id} className="fs" onClick={() => toggle(item.id)} style={{
+              display:"flex",alignItems:"center",gap:12,
+              padding:"12px 14px",borderRadius:18,cursor:"pointer",
+              background:item.checked?"#F0FFF4":"white",
+              border:item.checked?"2px solid #6AB04C44":"2px solid transparent",
+              boxShadow:"0 2px 10px rgba(0,0,0,.05)",
+              transition:"all .25s ease",
+            }}>
+              <div className={item.checked?"chk":""} style={{
+                width:38,height:38,borderRadius:12,flexShrink:0,
+                background:item.checked?"#6AB04C":`${c}22`,
+                border:item.checked?"none":`2px solid ${c}55`,
+                display:"flex",alignItems:"center",justifyContent:"center",
+                fontSize:item.checked?22:20,color:item.checked?"white":"inherit",
+                fontWeight:900,transition:"all .2s ease",
+              }}>{item.checked?"✓":item.emoji}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{
+                  fontWeight:700,fontSize:15,
+                  color:item.checked?"#999":"#333",
+                  textDecoration:item.checked?"line-through":"none",
+                  transition:"all .2s",
+                }}>{item.name}</div>
+              </div>
+              <button onClick={e=>{e.stopPropagation();remove(item.id);}} style={{
+                background:"none",border:"none",fontSize:14,color:"#DDD",padding:"4px 6px",flexShrink:0,lineHeight:1,
+              }}>✕</button>
+            </div>
+          );
+        })}
+      </div>
+
+      {adding ? (
+        <div style={{width:"100%",maxWidth:420,background:"white",borderRadius:18,padding:"16px",boxShadow:"0 4px 16px rgba(0,0,0,.08)",border:"2px solid #FFD16688",marginBottom:8}}>
+          <div style={{fontSize:13,fontWeight:700,color:"#E76F51",marginBottom:10}}>➕ あたらしいアイテムをついか</div>
+          <div style={{display:"flex",gap:8,marginBottom:10}}>
+            <input value={newEmoji} onChange={e=>setNewEmoji(e.target.value)}
+              style={{width:50,height:42,textAlign:"center",fontSize:22,border:"1.5px solid #EEE",borderRadius:12}}/>
+            <input ref={inputRef} value={newName} onChange={e=>setNewName(e.target.value)}
+              placeholder="なまえをいれてね"
+              onKeyDown={e=>e.key==="Enter"&&addItem()}
+              style={{flex:1,height:42,fontSize:15,fontWeight:700,border:"1.5px solid #EEE",borderRadius:12,padding:"0 12px",color:"#333"}}/>
+          </div>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={addItem} style={{
+              flex:1,padding:"11px",
+              background:"linear-gradient(135deg,#E76F51,#F4A261)",
+              color:"white",border:"none",borderRadius:14,fontSize:15,fontWeight:900,
+              boxShadow:"0 4px 16px rgba(231,111,81,.35)",
+            }}>✅ ついか</button>
+            <button onClick={()=>setAdding(false)} style={{
+              padding:"11px 16px",background:"white",color:"#AAA",border:"2px solid #EEE",borderRadius:14,fontSize:15,
+            }}>キャンセル</button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={()=>{setAdding(true);setTimeout(()=>inputRef.current?.focus(),100);}} style={{
+          width:"100%",maxWidth:420,padding:"13px",
+          background:"white",border:"2.5px dashed #FFD166",
+          borderRadius:18,fontSize:15,fontWeight:700,color:"#E76F51",
+          display:"flex",alignItems:"center",justifyContent:"center",gap:6,
+        }}>➕ アイテムをついか</button>
+      )}
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
