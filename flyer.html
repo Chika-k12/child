@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>プログラミング無理体験会 - iTeen火の山校</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      background: #f5f5f5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .flyer {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 40px 30px;
+      color: white;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .flyer::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: drift 20s linear infinite;
+    }
+
+    @keyframes drift {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(50px, 50px); }
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+    }
+
+    .emoji-section {
+      font-size: 80px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    .emoji-section span {
+      animation: bounce 2s infinite;
+    }
+
+    .emoji-section span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .emoji-section span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-15px); }
+    }
+
+    .subtitle {
+      font-size: 14px;
+      font-weight: 300;
+      letter-spacing: 3px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      opacity: 0.95;
+    }
+
+    h1 {
+      font-size: 48px;
+      font-weight: 900;
+      margin-bottom: 8px;
+      line-height: 1.2;
+      text-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .tagline {
+      font-size: 20px;
+      font-weight: 300;
+      margin-bottom: 35px;
+      opacity: 0.95;
+    }
+
+    .details {
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 25px;
+      margin-bottom: 30px;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+
+    .detail-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 18px;
+      font-size: 16px;
+    }
+
+    .detail-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .detail-icon {
+      font-size: 28px;
+      width: 40px;
+      text-align: center;
+      margin-right: 20px;
+      flex-shrink: 0;
+    }
+
+    .detail-text {
+      text-align: left;
+      font-weight: 500;
+    }
+
+    .detail-text strong {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 2px;
+    }
+
+    .cta-button {
+      background: white;
+      color: #667eea;
+      padding: 16px 40px;
+      border: none;
+      border-radius: 50px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      margin-bottom: 20px;
+      display: inline-block;
+    }
+
+    .cta-button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 25px rgba(0,0,0,0.3);
+    }
+
+    .highlights {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    @media (max-width: 600px) {
+      .highlights {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .highlight-box {
+      background: rgba(255,255,255,0.12);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 18px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .highlight-box .emoji {
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    .highlight-box h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .highlight-box p {
+      font-size: 13px;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    .footer {
+      background: #f8f9fa;
+      padding: 25px;
+      text-align: center;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .footer h3 {
+      color: #667eea;
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .footer p {
+      color: #666;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .footer a {
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 600px) {
+      .flyer {
+        padding: 30px 20px;
+      }
+
+      h1 {
+        font-size: 36px;
+      }
+
+      .emoji-section {
+        font-size: 60px;
+        gap: 10px;
+      }
+
+      .detail-row {
+        font-size: 14px;
+      }
+
+      .detail-text strong {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="flyer">
+      <div class="content">
+        <div class="emoji-section">
+          <span>🎮</span>
+          <span>✨</span>
+          <span>🚀</span>
+        </div>
+
+        <div class="subtitle">新しい世界への第一歩</div>
+        <h1>プログラミング無理体験会</h1>
+        <p class="tagline">Scratchでゲームをつくろう！</p>
+
+        <div class="highlights">
+          <div class="highlight-box">
+            <div class="emoji">💡</div>
+            <h3>初心者大歓迎</h3>
+            <p>プログラミング経験ゼロでOK！</p>
+          </div>
+          <div class="highlight-box">
+            <div class="emoji">🎯</div>
+            <h3>自分だけのゲーム</h3>
+            <p>簡単にゲームがつくれる！</p>
+          </div>
+          <div class="highlight-box">
+            <div class="emoji">🎓</div>
+            <h3>プロの講師</h3>
+            <p>分かりやすく丁寧に教えます</p>
+          </div>
+          <div class="highlight-box">
+            <div class="emoji">🎉</div>
+            <h3>楽しく学ぶ</h3>
+            <p>プログラミングって楽しい！</p>
+          </div>
+        </div>
+
+        <button class="cta-button">詳しくはこちら</button>
+
+        <div class="details">
+          <div class="detail-row">
+            <div class="detail-icon">📅</div>
+            <div class="detail-text">
+              <strong>開催日時</strong>
+              6月毎週土曜 10:00～12:00
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-icon">📍</div>
+            <div class="detail-text">
+              <strong>開催場所</strong>
+              iTeen火の山校
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-icon">👥</div>
+            <div class="detail-text">
+              <strong>対象</strong>
+              小学1年生～6年生
+            </div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-icon">💰</div>
+            <div class="detail-text">
+              <strong>参加費</strong>
+              完全無料！
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <h3>お申し込み・ご質問はお気軽に！</h3>
+      <p>
+        📱 お電話 | 📧 メール | 🌐 WEBサイト<br>
+        <a href="#">お問い合わせフォーム</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
