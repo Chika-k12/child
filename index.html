@@ -149,6 +149,7 @@ function TimerTab() {
   const [complete,setComplete]= useState(false);
   const [banner,  setBanner]  = useState(null);
   const [view,    setView]    = useState("timer");
+  const [showInsta,setShowInsta] = useState(false);
 
   const idxRef=useRef(0), stepsRef=useRef(steps), intRef=useRef(null), bnrRef=useRef(null);
   useEffect(() => { idxRef.current=idx; }, [idx]);
@@ -186,7 +187,7 @@ function TimerTab() {
 
   function reset() {
     clearInterval(intRef.current);
-    setRunning(false); setComplete(false);
+    setRunning(false); setComplete(false); setShowInsta(false);
     setIdx(0); setBanner(null); setTimeLeft(stepSec(steps[0]));
   }
   function applySettings(ns) {
@@ -197,6 +198,7 @@ function TimerTab() {
 
   return (
     <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"18px 16px 8px"}}>
+      {showInsta && <InstagramPostModal steps={steps} onClose={() => setShowInsta(false)}/>}
       <div style={{width:"100%",maxWidth:420,display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
         <div>
           <div style={{fontSize:10,fontWeight:700,color:"#F4A261",letterSpacing:2,marginBottom:2}}>MORNING ROUTINE</div>
@@ -278,7 +280,7 @@ function TimerTab() {
             </div>
           )}
 
-          <div style={{display:"flex",gap:12,marginBottom:24}}>
+          <div style={{display:"flex",gap:12,marginBottom:complete?10:24,flexWrap:"wrap",justifyContent:"center"}}>
             {!complete && (
               <button onClick={() => setRunning(r=>!r)} style={{
                 background:running?"#FFB347":color, color:"white", border:"none",
@@ -289,6 +291,16 @@ function TimerTab() {
             )}
             <button onClick={reset} style={{background:"white",color:"#AAA",border:"2px solid #E8D8C8",borderRadius:22,padding:"14px 20px",fontSize:18}}>🔄</button>
           </div>
+          {complete && (
+            <button onClick={() => setShowInsta(true)} style={{
+              marginBottom:24,
+              background:"linear-gradient(135deg,#E1306C,#833AB4,#F77737)",
+              color:"white",border:"none",borderRadius:22,
+              padding:"14px 28px",fontSize:16,fontWeight:900,cursor:"pointer",
+              boxShadow:"0 5px 24px rgba(225,48,108,.45)",fontFamily:"inherit",
+              display:"flex",alignItems:"center",gap:8,
+            }}>📸 Instagram に投稿する！</button>
+          )}
 
           <div style={{width:"100%",display:"flex",flexDirection:"column",gap:8}}>
             {steps.map((step,i) => {
@@ -512,6 +524,217 @@ function ChecklistTab() {
           display:"flex",alignItems:"center",justifyContent:"center",gap:6,
         }}>➕ アイテムをついか</button>
       )}
+    </div>
+  );
+}
+
+/* ════ INSTAGRAM POST MODAL ════ */
+function InstagramPostModal({ steps, onClose }) {
+  const canvasRef = useRef(null);
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日`;
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.lineTo(x+w-r, y);
+    ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+    ctx.lineTo(x+w, y+h-r);
+    ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+    ctx.lineTo(x+r, y+h);
+    ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+    ctx.lineTo(x, y+r);
+    ctx.quadraticCurveTo(x, y, x+r, y);
+    ctx.closePath();
+  }
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = 1080, H = 1080;
+    canvas.width = W;
+    canvas.height = H;
+
+    const baseFont = '"Hiragino Maru Gothic Pro","Hiragino Rounded Gothic Pro","M PLUS Rounded 1c",sans-serif';
+
+    // Background gradient
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, "#FFF8F0");
+    grad.addColorStop(0.5, "#FFF1E0");
+    grad.addColorStop(1, "#FFE8D0");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Decorative circles
+    ctx.fillStyle = "rgba(244,162,97,0.13)";
+    ctx.beginPath(); ctx.arc(940, 120, 220, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(120, 960, 190, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "rgba(231,111,81,0.07)";
+    ctx.beginPath(); ctx.arc(60, 200, 120, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(1020, 880, 130, 0, Math.PI*2); ctx.fill();
+
+    // Header band
+    const hGrad = ctx.createLinearGradient(0, 0, W, 0);
+    hGrad.addColorStop(0, "#E76F51"); hGrad.addColorStop(1, "#F4A261");
+    ctx.fillStyle = hGrad;
+    roundRect(ctx, 60, 48, W-120, 130, 28);
+    ctx.fill();
+
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+    ctx.font = `900 58px ${baseFont}`;
+    ctx.fillText("☀️ あさのじゅんびタイマー", W/2, 98);
+    ctx.font = `700 34px ${baseFont}`;
+    ctx.fillText("けさのじゅんびかんせい！🎉", W/2, 148);
+
+    // Date badge
+    ctx.fillStyle = "rgba(231,111,81,0.12)";
+    roundRect(ctx, W/2-130, 198, 260, 48, 24);
+    ctx.fill();
+    ctx.fillStyle = "#E76F51";
+    ctx.font = `700 30px ${baseFont}`;
+    ctx.fillText(dateStr, W/2, 228);
+
+    // Steps
+    const colors = ["#FF6B6B","#FF9F43","#F9CA24","#6AB04C","#22A6B3","#686DE0","#E056FD","#F97F51","#34ACE0"];
+    const startY = 268, cardH = 96, gap = 8;
+    steps.forEach((step, i) => {
+      const y = startY + i*(cardH+gap);
+      const c = colors[i % colors.length];
+
+      // Card shadow
+      ctx.fillStyle = "rgba(0,0,0,0.06)";
+      roundRect(ctx, 64, y+4, W-128, cardH, 22);
+      ctx.fill();
+
+      // Card
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      roundRect(ctx, 60, y, W-120, cardH, 22);
+      ctx.fill();
+
+      // Left accent bar
+      ctx.fillStyle = c;
+      roundRect(ctx, 60, y, 8, cardH, 4);
+      ctx.fill();
+
+      // Circle check
+      ctx.fillStyle = c+"22";
+      ctx.beginPath(); ctx.arc(128, y+cardH/2, 30, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = c;
+      ctx.font = `900 26px ${baseFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText("✓", 128, y+cardH/2+9);
+
+      // Emoji
+      ctx.font = `44px ${baseFont}`;
+      ctx.fillText(step.emoji, 210, y+cardH/2+15);
+
+      // Step name
+      ctx.fillStyle = "#333";
+      ctx.font = `700 38px ${baseFont}`;
+      ctx.textAlign = "left";
+      ctx.fillText(step.name, 258, y+cardH/2+13);
+
+      // Time badge
+      const tLabel = (step.minutes>0?`${step.minutes}ふん`:"")+(step.seconds>0?`${step.seconds}びょう`:"") || "－";
+      ctx.fillStyle = c+"22";
+      roundRect(ctx, W-210, y+cardH/2-22, 140, 44, 22);
+      ctx.fill();
+      ctx.fillStyle = c;
+      ctx.font = `700 28px ${baseFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(tLabel, W-140, y+cardH/2+9);
+    });
+
+    // Footer
+    const footerY = startY + steps.length*(cardH+gap) + 28;
+    ctx.fillStyle = "#E76F51";
+    ctx.font = `900 56px ${baseFont}`;
+    ctx.textAlign = "center";
+    ctx.fillText("えらい！よくできました！🌟", W/2, footerY);
+
+    ctx.fillStyle = "#B0906A";
+    ctx.font = `400 28px ${baseFont}`;
+    ctx.fillText("#あさのじゅんびタイマー　#こどもと朝活　#育児", W/2, footerY+54);
+  }, [steps]);
+
+  function handleDownload() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataURL = canvas.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.download = `asatimer-${new Date().toISOString().slice(0,10)}.png`;
+    link.href = dataURL;
+    link.click();
+  }
+
+  async function handleShare() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      canvas.toBlob(async blob => {
+        const file = new File([blob], "asatimer.png", { type: "image/png" });
+        if (navigator.share && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "あさのじゅんびかんせい！",
+            text: "けさもじゅんびができました！#あさのじゅんびタイマー",
+          });
+        } else {
+          handleDownload();
+        }
+      });
+    } catch(_) { handleDownload(); }
+  }
+
+  return (
+    <div style={{
+      position:"fixed",inset:0,background:"rgba(0,0,0,.72)",
+      zIndex:300,display:"flex",flexDirection:"column",
+      alignItems:"center",justifyContent:"center",padding:16,
+    }} onClick={e => e.target===e.currentTarget && onClose()}>
+      <div style={{
+        background:"white",borderRadius:28,padding:"18px 16px 20px",
+        width:"100%",maxWidth:440,maxHeight:"92vh",
+        overflowY:"auto",boxShadow:"0 24px 64px rgba(0,0,0,.4)",
+      }}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+          <div style={{fontSize:18,fontWeight:900,color:"#E76F51"}}>📸 Instagram投稿カードをつくろう！</div>
+          <button onClick={onClose} style={{
+            background:"none",border:"2px solid #EEE",borderRadius:10,
+            padding:"6px 12px",fontSize:13,color:"#AAA",cursor:"pointer",fontFamily:"inherit",
+          }}>✕</button>
+        </div>
+
+        <div style={{fontSize:12,color:"#B0906A",background:"#FFF3E4",border:"1.5px solid #FFDDB0",borderRadius:12,padding:"8px 12px",marginBottom:12,lineHeight:1.6}}>
+          💡 ほぞんして Instagram のフィードやストーリーに投稿してみよう！
+        </div>
+
+        <canvas ref={canvasRef} style={{
+          width:"100%",borderRadius:18,display:"block",
+          border:"2px solid #FFD16655",boxShadow:"0 4px 20px rgba(231,111,81,.15)",
+        }}/>
+
+        <div style={{display:"flex",gap:10,marginTop:14}}>
+          <button onClick={handleShare} style={{
+            flex:1,padding:"14px",
+            background:"linear-gradient(135deg,#E76F51,#F4A261)",
+            color:"white",border:"none",borderRadius:16,
+            fontSize:15,fontWeight:900,cursor:"pointer",fontFamily:"inherit",
+            boxShadow:"0 5px 22px rgba(231,111,81,.4)",
+          }}>📤 Instagram にシェア</button>
+          <button onClick={handleDownload} style={{
+            padding:"14px 18px",background:"white",fontFamily:"inherit",
+            border:"2px solid #FFD166",borderRadius:16,
+            fontSize:15,fontWeight:700,color:"#E76F51",cursor:"pointer",
+          }}>💾</button>
+        </div>
+
+        <div style={{marginTop:10,padding:"10px 14px",background:"#F8F8F8",borderRadius:12,fontSize:11,color:"#AAA",lineHeight:1.6}}>
+          ※ シェアボタンは一部のブラウザ・端末で直接 Instagram に送れます。うまくいかないときは「💾」で画像をほぞんしてね。
+        </div>
+      </div>
     </div>
   );
 }
